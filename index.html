@@ -19,8 +19,28 @@ html,body{margin:0;height:100%;overflow:hidden;background:#f6f4f4}
 var EXEC = "https://script.google.com/macros/s/AKfycbyal8pW-zJeUeDeYVkgka-yIEkMmUBePt-RroaHJKLzlvqY_BOs2yi-DiLXeFLU1MeToA/exec";
 var q = location.search.replace(/^\?/, "");
 var f = document.getElementById("f");
-f.onload = function () { document.getElementById("ld").style.display = "none"; };
-f.src = EXEC + "?" + (q ? q + "&" : "") + "w=1";
+var QP = {}; q.split("&").forEach(function (kv) { var a = kv.split("="); if (a[0]) QP[decodeURIComponent(a[0])] = decodeURIComponent(a[1] || ""); });
+if (QP.mode === "share" && QP.gb) {
+  // 2026-12-11 写真を送る・保存だけの画面：Googleの画面を埋め込まずに、写真を直接読み込む（どのGoogleアカウントでログインしていても使える）
+  f.style.display = "none";
+  setTimeout(shareMode, 0);
+} else {
+  f.onload = function () { document.getElementById("ld").style.display = "none"; };
+  f.src = EXEC + "?" + (q ? q + "&" : "") + "w=1";
+}
+function shareMode() {
+  var ld = document.getElementById("ld");
+  var api = function (from, n) { return fetch(EXEC + "?api=gbphotos&gb=" + encodeURIComponent(QP.gb) + "&k=" + encodeURIComponent(QP.k || "") + "&from=" + from + "&n=" + n).then(function (r) { return r.json(); }); };
+  ld.textContent = "📷 写真を準備しています…";
+  api(0, 0).then(function (m) {
+    if (m.err) { ld.textContent = "⚠️ " + m.err; return; }
+    var n = m.n, out = new Array(n), done = 0, next = 0, busy = 0, CH = 3;
+    if (!n) { ld.textContent = "この日報には写真がありません"; return; }
+    function go() { while (busy < 3 && next < n) { (function (i) { busy++; next += CH; api(i, CH).then(function (r) { (r.files || []).forEach(function (x, j) { out[i + j] = x; }); }).catch(function () { }).then(function () { busy--; done += Math.min(CH, n - i); ld.textContent = "📷 写真を準備しています… " + done + "/" + n; if (done >= n) fin(); else go(); }); })(next); } }
+    function fin() { ld.style.display = "none"; window.adShareOverlay({ title: m.title, files: out.filter(Boolean) }); }
+    go();
+  }).catch(function (e) { ld.textContent = "⚠️ 読み込めませんでした。電波のよい所でもう一度開いてください"; });
+}
 
 
 
@@ -41,7 +61,7 @@ function adShareOverlayClient_() {
     var files = inLine ? [] : (msg.files || []).map(toFile).filter(Boolean);
     var urls = files.map(function (f) { return URL.createObjectURL(f); });
     var canShare = false; try { canShare = !inLine && !!(navigator.canShare && navigator.canShare({ files: files })); } catch (e) { canShare = false; }
-    var ext = msg.ext || (location.href.replace(/[&?]openExternalBrowser=1/, '') + (location.search ? '&' : '?') + 'openExternalBrowser=1');
+    var ext = msg.ext || (location.href.replace(/[&?]openExternalBrowser=1/, '') + (location.search ? '&' : '?') + (/[?&]gb=/.test(location.search) && !/[?&]mode=share/.test(location.search) ? 'mode=share&' : '') + 'openExternalBrowser=1');
     var C = '#E35D5B', d = document.createElement('div'); d.id = 'adsh';
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#f6f4f4;overflow:auto;-webkit-overflow-scrolling:touch;font-family:-apple-system,"Hiragino Sans",sans-serif;color:#222';
     var h = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
