@@ -95,6 +95,15 @@ window.addEventListener("message", function (e) {
   var d = e.data; if (!d || d.t !== "adShare") return;
   window.adShareOverlay(d);
 });
+// 2026-12-11 画面の中のリンク（別の画面へ移る）は、この包みページの中で移る（スマホで別アプリに飛ばないように）
+window.addEventListener("message", function (e) {
+  if (!/^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|script\.google\.com)$/.test(e.origin)) return;
+  var d = e.data; if (!d || d.t !== "adNav" || typeof d.url !== "string") return;
+  var base = location.origin + location.pathname;
+  if (d.url.indexOf(base) !== 0) return;
+  try { e.source.postMessage({ t: "adNavOk" }, "*"); } catch (x) { }
+  location.href = d.url;
+});
 </script>
 </body>
 </html>
