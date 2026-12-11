@@ -22,9 +22,13 @@ var f = document.getElementById("f");
 f.onload = function () { document.getElementById("ld").style.display = "none"; };
 f.src = EXEC + "?" + (q ? q + "&" : "") + "w=1";
 
+
+
+
 // 2026-12-11 写真をパッと送る・保存：中のアドくんの画面から写真が届いたら、ここ（いちばん外側）で共有メニューを出す
 function adShareOverlayClient_() {
   // 写真をまとめて「送る・保存」する画面（スマホの共有メニュー／1枚ずつ長押し保存／全部ダウンロード）
+  // 2026-12-11 LINEの中のブラウザはファイルの保存・共有ができないので、Safari・Chromeで開き直すボタンを出す
   function toFile(f) {
     var m = String(f.data).match(/^data:([^;]+);base64,(.*)$/); if (!m) return null;
     var bin = atob(m[2]), u = new Uint8Array(bin.length);
@@ -33,26 +37,34 @@ function adShareOverlayClient_() {
   }
   window.adShareOverlay = function (msg) {
     var old = document.getElementById('adsh'); if (old) old.remove();
-    var files = (msg.files || []).map(toFile).filter(Boolean);
+    var inLine = !!msg.line || /Line\//i.test(navigator.userAgent);
+    var files = inLine ? [] : (msg.files || []).map(toFile).filter(Boolean);
     var urls = files.map(function (f) { return URL.createObjectURL(f); });
-    var canShare = false; try { canShare = !!(navigator.canShare && navigator.canShare({ files: files })); } catch (e) { canShare = false; }
+    var canShare = false; try { canShare = !inLine && !!(navigator.canShare && navigator.canShare({ files: files })); } catch (e) { canShare = false; }
+    var ext = msg.ext || (location.href.replace(/[&?]openExternalBrowser=1/, '') + (location.search ? '&' : '?') + 'openExternalBrowser=1');
     var C = '#E35D5B', d = document.createElement('div'); d.id = 'adsh';
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#f6f4f4;overflow:auto;-webkit-overflow-scrolling:touch;font-family:-apple-system,"Hiragino Sans",sans-serif;color:#222';
     var h = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-    d.innerHTML = '<div style="position:sticky;top:0;background:' + C + ';color:#fff;padding:12px 14px;display:flex;align-items:center;gap:8px;z-index:2"><b style="flex:1;font-size:16px">📷 ' + h(msg.title || '写真') + '（' + files.length + '枚）</b><button id="adshx" style="border:0;background:#fff;color:' + C + ';border-radius:8px;padding:7px 12px;font-weight:bold;font-size:14px">✕ 閉じる</button></div>' +
-      '<div style="padding:12px">' +
-      (canShare ? '<button id="adshs" style="display:block;width:100%;padding:16px;border:0;border-radius:12px;background:' + C + ';color:#fff;font-size:18px;font-weight:bold">📤 まとめて送る・保存（' + files.length + '枚）</button><div style="font-size:12px;color:#777;margin:6px 2px 0">LINE・メールでそのまま送れます。「画像を保存」を選ぶと全部写真アプリに入ります。</div>'
-        : '<div style="background:#FFF8E1;border:1px solid #F3D98B;border-radius:10px;padding:10px;font-size:13px;line-height:1.6">このブラウザではまとめて送れません。<b>写真を長押し →「保存」</b>で1枚ずつ保存できます。<br>LINEの中で開いているときは、右上の「…」→「ブラウザで開く」にすると、まとめて送れるようになります。</div>') +
-      '<button id="adshd" style="display:block;width:100%;margin-top:10px;padding:12px;border:1.5px solid ' + C + ';background:#fff;color:' + C + ';border-radius:12px;font-size:15px;font-weight:bold">⬇ 全部ダウンロード</button>' +
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">' + urls.map(function (u, i) {
-        return '<div><img src="' + u + '" style="width:100%;border-radius:8px;display:block;background:#ddd"><a href="' + u + '" download="' + h(files[i].name) + '" style="display:block;text-align:center;font-size:13px;color:' + C + ';margin-top:2px">⬇ 保存</a></div>';
-      }).join('') + '</div></div>';
+    var body;
+    if (inLine) {
+      body = '<a href="' + h(ext) + '" target="_blank" style="display:block;text-align:center;padding:16px;border-radius:12px;background:' + C + ';color:#fff;font-size:18px;font-weight:bold;text-decoration:none">🌐 ブラウザで開いて、まとめて送る</a>' +
+        '<div style="background:#FFF8E1;border:1px solid #F3D98B;border-radius:10px;padding:10px;font-size:14px;line-height:1.7;margin-top:10px">LINEの中の画面では、写真の保存や送信ができません。<br>上のボタンを押すと <b>Safari（AndroidはChrome）</b> で同じ日報が開きます。そこでもう一度 <b>「📲 写真を送る・保存」</b> を押してください。</div>';
+    } else {
+      body = (canShare ? '<button id="adshs" style="display:block;width:100%;padding:16px;border:0;border-radius:12px;background:' + C + ';color:#fff;font-size:18px;font-weight:bold">📤 まとめて送る・保存（' + files.length + '枚）</button><div style="font-size:12px;color:#777;margin:6px 2px 0">LINE・メールでそのまま送れます。「画像を保存」を選ぶと全部写真アプリに入ります。</div>'
+          : '<div style="background:#FFF8E1;border:1px solid #F3D98B;border-radius:10px;padding:10px;font-size:13px;line-height:1.6">このブラウザではまとめて送れません。下の「全部ダウンロード」か、写真を長押し →「保存」で保存できます。</div>') +
+        '<button id="adshd" style="display:block;width:100%;margin-top:10px;padding:12px;border:1.5px solid ' + C + ';background:#fff;color:' + C + ';border-radius:12px;font-size:15px;font-weight:bold">⬇ 全部ダウンロード</button>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">' + urls.map(function (u, i) {
+          return '<div><img src="' + u + '" style="width:100%;border-radius:8px;display:block;background:#ddd"><a href="' + u + '" download="' + h(files[i].name) + '" style="display:block;text-align:center;font-size:13px;color:' + C + ';margin-top:2px">⬇ 保存</a></div>';
+        }).join('') + '</div>';
+    }
+    d.innerHTML = '<div style="position:sticky;top:0;background:' + C + ';color:#fff;padding:12px 14px;display:flex;align-items:center;gap:8px;z-index:2"><b style="flex:1;font-size:16px">📷 ' + h(msg.title || '写真') + (files.length ? '（' + files.length + '枚）' : '') + '</b><button id="adshx" style="border:0;background:#fff;color:' + C + ';border-radius:8px;padding:7px 12px;font-weight:bold;font-size:14px">✕ 閉じる</button></div><div style="padding:12px">' + body + '</div>';
     document.body.appendChild(d);
     document.getElementById('adshx').onclick = function () { d.remove(); urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) { } }); };
     if (canShare) document.getElementById('adshs').onclick = function () {
       navigator.share({ files: files, title: msg.title || '写真' }).catch(function (e) { if (e && e.name !== 'AbortError') alert('送れませんでした：' + (e.message || e)); });
     };
-    document.getElementById('adshd').onclick = function () {
+    var dl = document.getElementById('adshd');
+    if (dl) dl.onclick = function () {
       var i = 0; (function one() { if (i >= urls.length) return; var a = document.createElement('a'); a.href = urls[i]; a.download = files[i].name; document.body.appendChild(a); a.click(); a.remove(); i++; setTimeout(one, 400); })();
     };
   };
