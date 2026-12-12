@@ -24,6 +24,10 @@ if (QP.mode === "share" && QP.gb) {
   // 2026-12-11 写真を送る・保存だけの画面：Googleの画面を埋め込まずに、写真を直接読み込む（どのGoogleアカウントでログインしていても使える）
   f.style.display = "none";
   setTimeout(shareMode, 0);
+} else if (QP.mode === "rec" && QP.u && QP.c) {
+  // 2026-12-12 見積書自動作成の録音：Googleの枠の外（この包みページ）で録音して、案件の資料に入れて戻る
+  f.style.display = "none";
+  setTimeout(recMode, 0);
 } else {
   f.onload = function () { document.getElementById("ld").style.display = "none"; };
   f.src = EXEC + "?" + (q ? q + "&" : "") + "w=1";
@@ -44,6 +48,84 @@ function shareMode() {
 
 
 
+
+// ===== 2026-12-12 録音画面（見積書自動作成）=====
+function recMode() {
+  var ld = document.getElementById("ld"); ld.style.display = "none";
+  document.body.style.overflow = "auto";
+  var C = "#5E35B1", BTN = "display:block;width:100%;box-sizing:border-box;border:0;border-radius:14px;padding:16px;font-size:18px;font-weight:bold;margin-top:12px;";
+  var back = location.origin + location.pathname + "?ae=" + encodeURIComponent(QP.u) + "&k=" + encodeURIComponent(QP.k || "") + "&c=" + encodeURIComponent(QP.c);
+  var ext = location.href.replace(/[&?]openExternalBrowser=1/, "") + "&openExternalBrowser=1";
+  var d = document.createElement("div");
+  d.style.cssText = "font-family:-apple-system,'Hiragino Sans',sans-serif;color:#222;min-height:100%;background:#F5F1FC";
+  d.innerHTML = '<div style="background:linear-gradient(135deg,#7E57C2,#5E35B1);color:#fff;padding:16px 14px"><b style="font-size:20px;display:block">🎙 録音（見積書自動作成）</b><small id="rt" style="opacity:.9;font-size:13px">打ち合わせ・現地調査をそのまま録音して、この現場の資料に入れます</small></div>' +
+    '<div style="padding:14px"><div id="rs" style="background:#fff;border-radius:16px;padding:18px 14px;text-align:center;box-shadow:0 1px 4px rgba(94,53,177,.12)">' +
+    '<div id="rtm" style="font-size:44px;font-weight:bold;color:' + C + ';font-variant-numeric:tabular-nums">0:00</div><div id="rmsg" style="font-size:14px;color:#666;margin-top:4px">下のボタンで録音を始めます（30分まで）</div>' +
+    '<button id="rgo" style="' + BTN + 'background:#E53935;color:#fff">🔴 録音を始める</button>' +
+    '<button id="rstop" style="' + BTN + 'background:' + C + ';color:#fff;display:none">⏹ 止めて資料に入れる</button>' +
+    '<button id="rcan" style="' + BTN + 'background:#fff;color:#666;border:1.5px solid #ccc;font-size:15px;display:none">やめる（入れない）</button></div>' +
+    '<div id="rng" style="display:none;background:#FFF8E1;border:1px solid #F3D98B;border-radius:12px;padding:12px;font-size:14px;line-height:1.7;margin-top:12px"></div>' +
+    '<label style="' + BTN + 'background:#fff;color:' + C + ';border:1.5px solid ' + C + ';text-align:center;font-size:15px">📁 ボイスメモなどの録音ファイルを選んで入れる<input id="rfile" type="file" accept="audio/*,.m4a,.mp3,.wav,.aac" style="display:none"></label>' +
+    '<a href="' + back + '" style="' + BTN + 'background:#fff;color:#555;border:1.5px solid #ccc;text-align:center;text-decoration:none;font-size:15px">← 見積書自動作成にもどる</a></div>';
+  document.body.appendChild(d);
+  var $ = function (id) { return document.getElementById(id); };
+  var REC = null, WL = null;
+  var mmss = function (ms) { var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); };
+  var ng = function (m) { $("rng").style.display = "block"; $("rng").innerHTML = m; };
+  var send = function (blob, name) {
+    $("rgo").style.display = "none"; $("rstop").style.display = "none"; $("rcan").style.display = "none";
+    $("rmsg").textContent = "📤 資料に入れています…（長い録音は少しかかります）";
+    var fr = new FileReader();
+    fr.onload = function () {
+      var b64 = String(fr.result).replace(/^data:[^,]*,/, ""), mime = String(blob.type || "audio/mp4").split(";")[0];
+      fetch(EXEC + "?aerec=1", { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ u: QP.u, k: QP.k, c: QP.c, name: name, mime: mime, b64: b64 }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (!j || !j.ok) throw new Error((j && j.e) || "入れられませんでした");
+          $("rtm").textContent = "✅"; $("rmsg").innerHTML = "<b>録音をこの現場の資料に入れました。</b><br>見積書自動作成にもどります…";
+          setTimeout(function () { location.href = back; }, 1200);
+        })
+        .catch(function (e) {
+          $("rmsg").textContent = "⚠️ 入れられませんでした：" + (e.message || e);
+          $("rgo").style.display = "block"; $("rgo").textContent = "🔁 もう一度送る"; $("rgo").onclick = function () { send(blob, name); };
+        });
+    };
+    fr.readAsDataURL(blob);
+  };
+  var fname = function (ext) { var t = new Date(), p = function (n) { return ("0" + n).slice(-2); }; return "録音_" + t.getFullYear() + p(t.getMonth() + 1) + p(t.getDate()) + "_" + p(t.getHours()) + p(t.getMinutes()) + "." + ext; };
+  var tick = function () {
+    if (!REC) return; var el = Date.now() - REC.t0; $("rtm").textContent = mmss(el);
+    if (el > 30 * 60 * 1000) stop(false);
+  };
+  var stop = function (cancel) { if (!REC) return; REC.cancel = cancel; try { REC.mr.stop(); } catch (e) { } };
+  $("rgo").onclick = function () {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { ng("この画面ではマイクが使えませんでした。<br>・<a href=\"" + ext + "\" target=\"_blank\"><b>Safari／Chromeで開いて録音する</b></a><br>・または、スマホの「ボイスメモ」で録音して、下の「📁 録音ファイルを選んで入れる」から入れてください。"); return; }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
+      var mt = ["audio/mp4", "audio/ogg;codecs=opus", "audio/webm;codecs=opus", "audio/webm"].filter(function (x) { try { return MediaRecorder.isTypeSupported(x); } catch (e) { return false; } })[0] || "";
+      var mr; try { mr = mt ? new MediaRecorder(st, { mimeType: mt, audioBitsPerSecond: 32000 }) : new MediaRecorder(st); } catch (e) { mr = new MediaRecorder(st); }
+      var ch = [];
+      mr.ondataavailable = function (e) { if (e.data && e.data.size) ch.push(e.data); };
+      mr.onstop = function () {
+        st.getTracks().forEach(function (x) { x.stop(); });
+        try { if (WL) WL.release(); } catch (e) { } WL = null;
+        var r = REC; REC = null; if (r) clearInterval(r.tm);
+        if (!r || r.cancel || !ch.length) { $("rtm").textContent = "0:00"; $("rmsg").textContent = "録音をやめました"; $("rgo").style.display = "block"; $("rstop").style.display = "none"; $("rcan").style.display = "none"; return; }
+        var type = String(mr.mimeType || mt || "audio/webm").split(";")[0], ext2 = /mp4/.test(type) ? "m4a" : /ogg/.test(type) ? "ogg" : "webm";
+        send(new Blob(ch, { type: type }), fname(ext2));
+      };
+      mr.start(1000);
+      REC = { mr: mr, t0: Date.now(), tm: setInterval(tick, 500) };
+      try { if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (w) { WL = w; }).catch(function () { }); } catch (e) { }
+      $("rgo").style.display = "none"; $("rstop").style.display = "block"; $("rcan").style.display = "block"; $("rng").style.display = "none";
+      $("rmsg").innerHTML = "<span style=\"color:#E53935;font-weight:bold\">● 録音中</span>　録音中は画面を消さないでください";
+    }).catch(function (e) {
+      ng("マイクを使えませんでした（" + String((e && (e.name || e.message)) || e) + "）。<br>・マイクの使用を「許可」にしてもう一度押してください<br>・だめなときは <a href=\"" + ext + "\" target=\"_blank\"><b>Safari／Chromeで開いて録音する</b></a><br>・またはスマホの「ボイスメモ」で録音して、下の「📁 録音ファイルを選んで入れる」から入れてください。");
+    });
+  };
+  $("rstop").onclick = function () { stop(false); };
+  $("rcan").onclick = function () { if (confirm("録音をやめますか？（入れません）")) stop(true); };
+  $("rfile").onchange = function () { var f = this.files && this.files[0]; if (!f) return; if (f.size > 30 * 1024 * 1024) { ng("ファイルが大きすぎます（30MBまで）"); return; } send(f, f.name || fname("m4a")); };
+}
 
 // 2026-12-11 写真をパッと送る・保存：中のアドくんの画面から写真が届いたら、ここ（いちばん外側）で共有メニューを出す
 function adShareOverlayClient_() {
