@@ -54,7 +54,7 @@ function recMode() {
   var ld = document.getElementById("ld"); ld.style.display = "none";
   document.body.style.overflow = "auto";
   var C = "#5E35B1", BTN = "display:block;width:100%;box-sizing:border-box;border:0;border-radius:14px;padding:16px;font-size:18px;font-weight:bold;margin-top:12px;";
-  var back = location.origin + location.pathname + "?ae=" + encodeURIComponent(QP.u) + "&k=" + encodeURIComponent(QP.k || "") + "&c=" + encodeURIComponent(QP.c);
+  var back = location.origin + location.pathname + "?ae=" + encodeURIComponent(QP.u) + "&k=" + encodeURIComponent(QP.k || "") + "&cs=" + encodeURIComponent(QP.c);   // ※「c」はGoogleの側で使われていて開けなくなるので「cs」
   if (QP.b && /^https:\/\/(script\.google\.com|ichizenfujiwara-coder\.github\.io)\//.test(QP.b)) back = QP.b;   // 2026-12-12 開いてきた画面（同じ開き方）に戻る
   var ext = location.href.replace(/[&?]openExternalBrowser=1/, "") + "&openExternalBrowser=1";
   var d = document.createElement("div");
