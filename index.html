@@ -50,15 +50,18 @@ function shareMode() {
 
 
 // ===== 2026-12-12 録音画面（見積書自動作成）=====
-function recMode() {
-  var ld = document.getElementById("ld"); ld.style.display = "none";
-  document.body.style.overflow = "auto";
+function recMode(o) {
+  o = o || { u: QP.u, k: QP.k, c: QP.c, b: QP.b };
+  var OV = !!o.overlay;   // 2026-12-13 true：見積書自動作成の上に重ねて出す（ページを移らない）
+  if (!OV) { var ld = document.getElementById("ld"); ld.style.display = "none"; document.body.style.overflow = "auto"; }
+  var old0 = document.getElementById("adrec"); if (old0) old0.remove();
   var C = "#5E35B1", BTN = "display:block;width:100%;box-sizing:border-box;border:0;border-radius:14px;padding:16px;font-size:18px;font-weight:bold;margin-top:12px;";
-  var back = location.origin + location.pathname + "?ae=" + encodeURIComponent(QP.u) + "&k=" + encodeURIComponent(QP.k || "") + "&cs=" + encodeURIComponent(QP.c);   // ※「c」はGoogleの側で使われていて開けなくなるので「cs」
-  if (QP.b && /^https:\/\/(script\.google\.com|ichizenfujiwara-coder\.github\.io)\//.test(QP.b)) back = QP.b;   // 2026-12-12 開いてきた画面（同じ開き方）に戻る
+  var back = location.origin + location.pathname + "?ae=" + encodeURIComponent(o.u) + "&k=" + encodeURIComponent(o.k || "") + "&cs=" + encodeURIComponent(o.c);   // ※「c」はGoogleの側で使われていて開けなくなるので「cs」
+  if (o.b && /^https:\/\/(script\.google\.com|ichizenfujiwara-coder\.github\.io)\//.test(o.b)) back = o.b;   // 2026-12-12 開いてきた画面（同じ開き方）に戻る
   var ext = location.href.replace(/[&?]openExternalBrowser=1/, "") + "&openExternalBrowser=1";
   var d = document.createElement("div");
-  d.style.cssText = "font-family:-apple-system,'Hiragino Sans',sans-serif;color:#222;min-height:100%;background:#F5F1FC";
+  d.id = "adrec";
+  d.style.cssText = (OV ? "position:fixed;left:0;top:0;right:0;bottom:0;z-index:99999;overflow:auto;-webkit-overflow-scrolling:touch;" : "") + "font-family:-apple-system,'Hiragino Sans',sans-serif;color:#222;min-height:100%;background:#F5F1FC";
   d.innerHTML = '<div style="background:linear-gradient(135deg,#7E57C2,#5E35B1);color:#fff;padding:16px 14px"><b style="font-size:20px;display:block">🎙 録音（見積書自動作成）</b><small id="rt" style="opacity:.9;font-size:13px">打ち合わせ・現地調査をそのまま録音して、この現場の資料に入れます</small></div>' +
     '<div style="padding:14px"><div id="rs" style="background:#fff;border-radius:16px;padding:18px 14px;text-align:center;box-shadow:0 1px 4px rgba(94,53,177,.12)">' +
     '<div id="rtm" style="font-size:44px;font-weight:bold;color:' + C + ';font-variant-numeric:tabular-nums">0:00</div><div id="rmsg" style="font-size:14px;color:#666;margin-top:4px">下のボタンで録音を始めます（30分まで）</div>' +
@@ -73,7 +76,8 @@ function recMode() {
   var REC = null, WL = null;
   // 2026-12-13 戻るときは「前の画面に戻る」（開き直すとGoogleの画面が開けないことがあるため）。前の画面がないときだけ開き直す
   var LEFT = false; window.addEventListener("pagehide", function () { LEFT = true; });
-  var goBack = function () { if (history.length > 1) { history.back(); setTimeout(function () { if (!LEFT && document.visibilityState === "visible") location.href = back; }, 8000); } else location.href = back; };   // 戻れなかったときだけ8秒後に開き直す
+  var DONE = false;
+  var goBack = OV ? function () { try { if (REC) stop(true); } catch (x) { } d.remove(); if (o.onClose) o.onClose(DONE); } : function () { if (history.length > 1) { history.back(); setTimeout(function () { if (!LEFT && document.visibilityState === "visible") location.href = back; }, 8000); } else location.href = back; };   // 戻れなかったときだけ8秒後に開き直す
   $("rback").onclick = function (e) { e.preventDefault(); goBack(); };
   var mmss = function (ms) { var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); };
   var ng = function (m) { $("rng").style.display = "block"; $("rng").innerHTML = m; };
@@ -83,12 +87,12 @@ function recMode() {
     var fr = new FileReader();
     fr.onload = function () {
       var b64 = String(fr.result).replace(/^data:[^,]*,/, ""), mime = String(blob.type || "audio/mp4").split(";")[0];
-      fetch(EXEC + "?aerec=1", { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ u: QP.u, k: QP.k, c: QP.c, name: name, mime: mime, b64: b64 }) })
+      fetch(EXEC + "?aerec=1", { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ u: o.u, k: o.k, c: o.c, name: name, mime: mime, b64: b64 }) })
         .then(function (r) { return r.json(); })
         .then(function (j) {
           if (!j || !j.ok) throw new Error((j && j.e) || "入れられませんでした");
           $("rtm").textContent = "✅"; $("rmsg").innerHTML = "<b>録音をこの現場の資料に入れました。</b><br>見積書自動作成にもどります…";
-          setTimeout(goBack, 1200);
+          DONE = true; setTimeout(goBack, OV ? 900 : 1200);
         })
         .catch(function (e) {
           $("rmsg").textContent = "⚠️ 入れられませんでした：" + (e.message || e);
@@ -131,6 +135,15 @@ function recMode() {
   $("rcan").onclick = function () { if (confirm("録音をやめますか？（入れません）")) stop(true); };
   $("rfile").onchange = function () { var f = this.files && this.files[0]; if (!f) return; if (f.size > 30 * 1024 * 1024) { ng("ファイルが大きすぎます（30MBまで）"); return; } send(f, f.name || fname("m4a")); };
 }
+
+// 2026-12-13 見積書自動作成（中の画面）から「録音したい」が届いたら、この包みページの上に録音画面を重ねて出す
+window.addEventListener("message", function (e) {
+  if (!/^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|script\.google\.com)$/.test(e.origin)) return;
+  var m = e.data; if (!m || m.t !== "adRec" || !m.u || !m.c) return;
+  var src = e.source;
+  try { src.postMessage({ t: "adRecOk" }, "*"); } catch (x) { }
+  recMode({ u: m.u, k: m.k, c: m.c, overlay: true, onClose: function (done) { try { src.postMessage({ t: "adRecDone", done: done }, "*"); } catch (x) { } } });
+});
 
 // 2026-12-11 写真をパッと送る・保存：中のアドくんの画面から写真が届いたら、ここ（いちばん外側）で共有メニューを出す
 function adShareOverlayClient_() {
