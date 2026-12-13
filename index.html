@@ -72,7 +72,8 @@ function recMode() {
   var $ = function (id) { return document.getElementById(id); };
   var REC = null, WL = null;
   // 2026-12-13 戻るときは「前の画面に戻る」（開き直すとGoogleの画面が開けないことがあるため）。前の画面がないときだけ開き直す
-  var goBack = function () { if (history.length > 1) { var t0 = location.href; history.back(); setTimeout(function () { if (location.href === t0) location.href = back; }, 1500); } else location.href = back; };
+  var LEFT = false; window.addEventListener("pagehide", function () { LEFT = true; });
+  var goBack = function () { if (history.length > 1) { history.back(); setTimeout(function () { if (!LEFT && document.visibilityState === "visible") location.href = back; }, 8000); } else location.href = back; };   // 戻れなかったときだけ8秒後に開き直す
   $("rback").onclick = function (e) { e.preventDefault(); goBack(); };
   var mmss = function (ms) { var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); };
   var ng = function (m) { $("rng").style.display = "block"; $("rng").innerHTML = m; };
