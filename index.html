@@ -67,10 +67,13 @@ function recMode() {
     '<button id="rcan" style="' + BTN + 'background:#fff;color:#666;border:1.5px solid #ccc;font-size:15px;display:none">やめる（入れない）</button></div>' +
     '<div id="rng" style="display:none;background:#FFF8E1;border:1px solid #F3D98B;border-radius:12px;padding:12px;font-size:14px;line-height:1.7;margin-top:12px"></div>' +
     '<label style="' + BTN + 'background:#fff;color:' + C + ';border:1.5px solid ' + C + ';text-align:center;font-size:15px">📁 ボイスメモなどの録音ファイルを選んで入れる<input id="rfile" type="file" accept="audio/*,.m4a,.mp3,.wav,.aac" style="display:none"></label>' +
-    '<a href="' + back + '" style="' + BTN + 'background:#fff;color:#555;border:1.5px solid #ccc;text-align:center;text-decoration:none;font-size:15px">← 見積書自動作成にもどる</a></div>';
+    '<a id="rback" href="' + back + '" style="' + BTN + 'background:#fff;color:#555;border:1.5px solid #ccc;text-align:center;text-decoration:none;font-size:15px">← 見積書自動作成にもどる</a></div>';
   document.body.appendChild(d);
   var $ = function (id) { return document.getElementById(id); };
   var REC = null, WL = null;
+  // 2026-12-13 戻るときは「前の画面に戻る」（開き直すとGoogleの画面が開けないことがあるため）。前の画面がないときだけ開き直す
+  var goBack = function () { if (history.length > 1) { var t0 = location.href; history.back(); setTimeout(function () { if (location.href === t0) location.href = back; }, 1500); } else location.href = back; };
+  $("rback").onclick = function (e) { e.preventDefault(); goBack(); };
   var mmss = function (ms) { var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); };
   var ng = function (m) { $("rng").style.display = "block"; $("rng").innerHTML = m; };
   var send = function (blob, name) {
@@ -84,7 +87,7 @@ function recMode() {
         .then(function (j) {
           if (!j || !j.ok) throw new Error((j && j.e) || "入れられませんでした");
           $("rtm").textContent = "✅"; $("rmsg").innerHTML = "<b>録音をこの現場の資料に入れました。</b><br>見積書自動作成にもどります…";
-          setTimeout(function () { location.href = back; }, 1200);
+          setTimeout(goBack, 1200);
         })
         .catch(function (e) {
           $("rmsg").textContent = "⚠️ 入れられませんでした：" + (e.message || e);
